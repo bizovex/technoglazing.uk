@@ -8,7 +8,6 @@
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const smooth = (t) => t * t * (3 - 2 * t);
   const make = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -126,14 +125,15 @@
       const body = make("div", "svc-body");
       const inner = make("div");
       const small = make("img");
+      small.loading = "lazy"; // set before src, or the picture is fetched at once
       small.src = `${DIR}/${s.picture}.jpg`;
       small.alt = "";
-      small.loading = "lazy";
       inner.append(small, make("p", "", s.text));
       body.append(inner);
       li.append(button, body);
       list.append(li);
       const big = make("img");
+      big.loading = "lazy"; // not fetched until this page is opened
       big.src = `${DIR}/${s.picture}.jpg`;
       big.alt = s.name;
       stage.append(big);
@@ -189,85 +189,216 @@
   const stages = data.stages;
   const LAST = stages.length - 1;
   const STRETCH = 1;     // screens of scrolling per stage; matches .build in styles.css
-  const HOLD = 0.18;     // share of each stretch, at both ends, where the picture rests
   const GLIDE_MS = 130;  // how quickly the picture catches up with the scroll position
 
   const build = $("top");
   const bar = $("bar");
   const canvas = $("film");
   const ctx = canvas.getContext("2d");
-  // The next stage is drawn here first, then laid over the current one.
-  const layer = document.createElement("canvas");
-  const layerCtx = layer.getContext("2d");
+  // The first frame of the film, in the page itself: it shows until the canvas
+  // has drawn, and stays if the film cannot play. No other picture is ever
+  // used here.
+  const poster = $("poster");
   build.style.setProperty("--n", stages.length);
 
-  // Colours shown in place of pictures that are not in the folder yet.
-  const TINTS = data.tints || ["#8d8a84", "#6f6a62", "#57524b", "#45403a", "#35312c", "#272420"];
-  const frames = stages.map(() => null);
-  let ready = 0;
-  stages.forEach((stage, i) => {
-    find(stage.file).then((img) => {
-      frames[i] = img;
-      ready += 1;
-      drawn = -1;
-      requestFrame();
-    });
-  });
+  /* ----- The build film ----- */
 
-  function paint(c, i, W, H) {
-    const img = frames[i];
-    if (img) {
-      cover(c, img, W, H);
+  // The opening plays the frames in assets/film as you scroll: a film of the
+  // room being built. manifest.json says how many there are, their size and
+  // their version.
+  //
+  // The frames are 4K, and one of them decoded takes about 33 MB, so they are
+  // never all decoded at once. The files are fetched a few at a time and held
+  // compressed; only those around the scroll position are decoded, off the
+  // main thread, cropped and sized to the canvas.
+  const FILM = "assets/film/";
+  const FETCHES = 4;    // files downloading at once
+  const DECODES = 1;    // more at once makes scrolling stutter
+  const KEEP_EVERY = 15; // these stay decoded, so a jump always has something near
+  // How much decoded picture to hold: less on phones and low-memory devices.
+  const BUDGET = (window.matchMedia("(pointer: coarse)").matches || navigator.deviceMemory <= 4 ? 128 : 384) * 1048576;
+  let film = null;      // one slot per frame: the decoded picture, when there is one
+  let files = [];       // the compressed files, once fetched
+  let sizes = [];       // the canvas size each decoded picture was made for
+  let filmW = 0;        // size of the files themselves (from the manifest)
+  let filmH = 0;
+  let version = "";     // added to frame addresses, so a new film is not read from cache
+  let started = false;  // the canvas has drawn at least once
+  let wantW = 0;        // size to decode for: the canvas
+  let wantH = 0;
+  let frameBytes = 0;   // what the last decoded picture really took
+  let centre = 0;       // frame now on screen, and which way it is moving
+  let heading = 1;
+  let spread = [];      // every part of the film first, then the gaps
+  const fetching = new Set();
+  const decoding = new Set();
+  const failed = new Set();
+
+  const bytes = (i) => film[i].width * film[i].height * 4;
+  const sizeKey = () => `${wantW}x${wantH}`;
+
+  function startFilm({ count, width, height, version: v }) {
+    version = v;
+    filmW = width;
+    filmH = height;
+    film = new Array(count);
+    files = new Array(count);
+    sizes = new Array(count);
+    spread = [];
+    for (const stride of [16, 8, 4, 2, 1]) {
+      for (let i = 0; i < count; i += stride) if (!spread.includes(i)) spread.push(i);
+    }
+    // A refresh can land part way down the page: fetch that frame first.
+    measure();
+    centre = Math.floor(filmFraction(target) * (count - 1));
+    drawn = -1;
+    onResize(); // sets the decode size and starts loading
+  }
+
+  // The frames worth having decoded now, most urgent first: the two on screen,
+  // then outwards (twice as far ahead as behind), as many as the budget holds.
+  function framesWanted() {
+    const room = Math.max(4, Math.floor(BUDGET / (frameBytes || wantW * wantH * 4)));
+    const list = [];
+    const add = (i) => { if (i >= 0 && i < film.length && list.length < room && !list.includes(i)) list.push(i); };
+    add(centre);
+    add(centre + 1);
+    add(film.length - 1);
+    for (let i = 0; i < film.length; i += KEEP_EVERY) if (room > 16) add(i);
+    for (let d = 1; d < film.length && list.length < room; d++) {
+      add(centre + heading * (d * 2 - 1));
+      add(centre + heading * d * 2);
+      add(centre - heading * d);
+    }
+    return list;
+  }
+
+  function release(i) {
+    if (!film[i]) return;
+    film[i].close();
+    film[i] = undefined;
+    sizes[i] = undefined;
+  }
+
+  // Drop the pictures furthest from the screen until the budget is met.
+  function trim(keep) {
+    const held = [];
+    let total = 0;
+    for (let i = 0; i < film.length; i++) {
+      if (!film[i]) continue;
+      total += bytes(i);
+      held.push(i);
+    }
+    held.filter((i) => !keep.has(i))
+      .sort((a, b) => Math.abs(b - centre) - Math.abs(a - centre))
+      .forEach((i) => {
+        if (total <= BUDGET) return;
+        total -= bytes(i);
+        release(i);
+      });
+  }
+
+  function fetchNext(list) {
+    while (fetching.size < FETCHES) {
+      const free = (i) => !files[i] && !fetching.has(i) && !failed.has(i);
+      let i = list.find(free);
+      if (i === undefined) i = spread.find(free);
+      if (i === undefined) return;
+      fetchFrame(i);
+    }
+  }
+
+  function fetchFrame(i, again = true) {
+    const url = `${FILM}f-${String(i + 1).padStart(4, "0")}.webp?v=${version}`;
+    fetching.add(i);
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`${res.status} ${url}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        files[i] = blob;
+        fetching.delete(i);
+        load();
+      })
+      .catch((error) => {
+        fetching.delete(i);
+        if (again) return fetchFrame(i, false);
+        failed.add(i);
+        console.warn("Film frame not loaded:", error.message);
+        load();
+      });
+  }
+
+  // The middle of the picture that the canvas will show (as "cover" crops it),
+  // scaled down to the canvas. Never scaled up here.
+  function decode(i) {
+    const key = sizeKey();
+    const scale = Math.max(wantW / filmW, wantH / filmH);
+    const sw = Math.min(filmW, Math.round(wantW / scale));
+    const sh = Math.min(filmH, Math.round(wantH / scale));
+    const options = scale < 1 ? { resizeWidth: wantW, resizeHeight: wantH, resizeQuality: "medium" } : {};
+    decoding.add(i);
+    createImageBitmap(files[i], Math.round((filmW - sw) / 2), Math.round((filmH - sh) / 2), sw, sh, options)
+      .then((bitmap) => {
+        decoding.delete(i);
+        // Scrolled away or resized while decoding: not wanted any more.
+        if (key !== sizeKey() || !framesWanted().includes(i)) {
+          bitmap.close();
+        } else {
+          release(i);
+          film[i] = bitmap;
+          frameBytes = bytes(i);
+          sizes[i] = key;
+          trim(new Set(framesWanted()));
+          drawn = -1;
+          requestFrame();
+        }
+        load();
+      })
+      .catch((error) => {
+        decoding.delete(i);
+        failed.add(i);
+        console.warn(`Film frame ${i + 1} not decoded:`, error.message);
+        load();
+      });
+  }
+
+  // Start whatever downloading and decoding is due. Cheap to call often.
+  function load() {
+    if (!film || !wantW || !wantH) return;
+    const list = framesWanted();
+    fetchNext(list);
+    const key = sizeKey();
+    for (const i of list) {
+      if (decoding.size >= DECODES) return;
+      if (files[i] && sizes[i] !== key && !decoding.has(i) && !failed.has(i)) decode(i);
+    }
+  }
+
+  // Called with the canvas size. A change waits a moment, so that a window
+  // being dragged does not decode at every step. A hidden canvas (another
+  // page is open) gives up all but the spread-out frames.
+  let sizing = 0;
+  function sizeFilm(W, H) {
+    clearTimeout(sizing);
+    if (!film) return;
+    const apply = () => { wantW = W; wantH = H; frameBytes = 0; load(); };
+    if (W && H) {
+      if (wantW && wantH) sizing = setTimeout(apply, 200);
+      else apply();
       return;
     }
-    c.fillStyle = TINTS[i % TINTS.length];
-    c.fillRect(0, 0, W, H);
-    if (ready < stages.length) return; // still looking for the files
-    c.fillStyle = "rgba(255, 255, 255, 0.78)";
-    c.textAlign = "center";
-    c.font = `${Math.round(Math.max(W / 46, 15))}px system-ui, sans-serif`;
-    c.fillText(`Add ${stages[i].file}.jpg to ${DIR}`, W / 2, H * 0.3);
+    wantW = wantH = 0;
+    for (let i = 0; i < film.length; i++) if (i % KEEP_EVERY) release(i);
   }
 
-  /* ----- The build film (optional) ----- */
-
-  // If assets/film/manifest.json exists, the opening plays those frames as
-  // you scroll: a film of the room being built. Without it, the
-  // stage pictures are used instead, each rising over the one before.
-  const FILM = "assets/film/";
-  let film = null; // array of frames (empty slots until each has loaded)
-
-  function startFilm(count) {
-    film = new Array(count);
-    // Fetch a thin spread of frames first so every part of the film has
-    // something to show, then fill in the rest.
-    const order = [];
-    for (const stride of [16, 8, 4, 2, 1]) {
-      for (let i = 0; i < count; i += stride) if (!order.includes(i)) order.push(i);
-    }
-    let next = 0;
-    const pump = () => {
-      if (next >= order.length) return;
-      const i = order[next++];
-      const img = new Image();
-      img.onload = () => {
-        film[i] = img;
-        drawn = -1;
-        requestFrame();
-        pump();
-      };
-      img.onerror = pump;
-      img.src = `${FILM}f-${String(i + 1).padStart(4, "0")}.jpg`;
-    };
-    for (let k = 0; k < 6; k++) pump();
-  }
-
-  fetch(`${FILM}manifest.json`)
+  fetch(`${FILM}manifest.json`, { cache: "no-cache" })
     .then((res) => (res.ok ? res.json() : null))
     .then((manifest) => {
-      if (manifest && manifest.count > 1) startFilm(manifest.count);
+      if (manifest && manifest.count > 1 && window.createImageBitmap) startFilm(manifest);
     })
-    .catch(() => {});
+    .catch((error) => console.warn("Film not loaded:", error.message));
 
   // How far through the film a scroll position is. Each stage says which frame
   // it rests on ("rest" in config.js). The film rests briefly on each stage,
@@ -291,9 +422,9 @@
   }
 
   function cover(c, img, W, H) {
-    const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-    const w = img.naturalWidth * scale;
-    const h = img.naturalHeight * scale;
+    const scale = Math.max(W / img.width, H / img.height);
+    const w = img.width * scale;
+    const h = img.height * scale;
     c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
   }
 
@@ -302,10 +433,17 @@
   function drawFilmFrames(position, W, H) {
     const exact = filmFraction(position) * (film.length - 1);
     const index = Math.floor(exact);
+    if (index !== centre) {
+      heading = index > centre ? 1 : -1;
+      centre = index;
+      load();
+    }
+    // The first thing drawn is the frame for this position, not a stand-in.
+    if (!started && !film[index] && !failed.has(index)) return false;
     const base = nearestFrame(index);
     if (!base) return false;
     cover(ctx, base, W, H);
-    const next = film[index] === base ? film[index + 1] : null;
+    const next = film[index] === base && sizes[index + 1] === sizes[index] ? film[index + 1] : null;
     if (next && !reducedMotion) {
       ctx.globalAlpha = exact - index;
       cover(ctx, next, W, H);
@@ -314,38 +452,14 @@
     return true;
   }
 
-  // position: 0 = first stage, LAST = last. With the film, the frames play.
-  // Without it, the next stage rises from the floor to the ceiling with a
-  // soft edge.
+  // position: 0 = first stage, LAST = last. Until the film can be drawn, the
+  // canvas is left clear and the poster shows through it.
   function drawFilm(position) {
     const W = canvas.width;
     const H = canvas.height;
-    if (!W || !H) return;
-    if (film && drawFilmFrames(position, W, H)) return;
-    // Only the first and last stage pictures are needed. Any in between are
-    // used if they are in the folder; the rise runs between whichever exist.
-    const keys = stages.map((_, i) => i).filter((i) => i === 0 || i === LAST || frames[i]);
-    let k = 0;
-    while (k < keys.length - 2 && position >= keys[k + 1]) k += 1;
-    const from = keys[k];
-    const to = keys[k + 1];
-    const t = clamp((position - from) / (to - from), 0, 1);
-    paint(ctx, from, W, H);
-    const risen = smooth(clamp((t - HOLD) / (1 - 2 * HOLD), 0, 1));
-    if (risen <= 0) return;
-
-    const feather = H * 0.24;
-    const edge = H - risen * (H + feather); // above this line the next stage is not there yet
-    layerCtx.globalCompositeOperation = "source-over";
-    layerCtx.clearRect(0, 0, W, H);
-    paint(layerCtx, to, W, H);
-    const fade = layerCtx.createLinearGradient(0, edge, 0, edge + feather);
-    fade.addColorStop(0, "rgba(0, 0, 0, 0)");
-    fade.addColorStop(1, "rgba(0, 0, 0, 1)");
-    layerCtx.globalCompositeOperation = "destination-in";
-    layerCtx.fillStyle = fade;
-    layerCtx.fillRect(0, 0, W, H);
-    ctx.drawImage(layer, 0, 0);
+    if (!W || !H || !film || !drawFilmFrames(position, W, H)) return;
+    started = true;
+    poster.hidden = true;
   }
 
   // Captions: one per stage, stacked in the same place; only the current one shows.
@@ -462,11 +576,13 @@
   }
 
   function onResize() {
-    // Sharp on high-density screens, but never bigger than the pictures themselves.
+    // Sharp on high-density screens, up to 1920 across: beyond that decoding
+    // and drawing the frames cannot keep up with scrolling.
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const shrink = Math.min(1, 1920 / (canvas.clientWidth * ratio));
-    canvas.width = layer.width = Math.round(canvas.clientWidth * ratio * shrink);
-    canvas.height = layer.height = Math.round(canvas.clientHeight * ratio * shrink);
+    canvas.width = Math.round(canvas.clientWidth * ratio * shrink);
+    canvas.height = Math.round(canvas.clientHeight * ratio * shrink);
+    sizeFilm(canvas.width, canvas.height);
     measure();
     shown = target;
     drawn = -1;

@@ -286,6 +286,10 @@ ol {
   height: 100%;
 }
 
+.build-poster {
+  object-fit: cover; /* cropped as the canvas crops the frames */
+}
+
 .build-shade {
   position: absolute;
   inset: 0;

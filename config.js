@@ -7,15 +7,12 @@ window.SITE = {
   email: "",
   phone: "+44 7586 332436",
   // The opening: the six steps of the build, in order.
-  // "file" is a picture in assets/room (without .jpg). Only the first and the
-  // last are needed; the film shows the steps in between.
-  // With the build film in assets/film, "from" is the first frame that shows
+  // The pictures are the film frames in assets/film. "from" is the first frame that shows
   // the step (its words appear from that frame on) and "rest" is the frame the
   // film pauses on, which must fall inside the step. Frames count from 1.
   // If the film frames are replaced, check these numbers against them.
   stages: [
     {
-      file: "stage-1",
       from: 1,
       rest: 1,
       week: "Start",
@@ -25,7 +22,6 @@ window.SITE = {
       note: "Scroll to watch a room take shape.",
     },
     {
-      file: "stage-2",
       from: 5,
       rest: 24,
       week: "Step 1",
@@ -34,7 +30,6 @@ window.SITE = {
       text: "Quality flooring and carefully finished walls create the foundation for a beautiful interior.",
     },
     {
-      file: "stage-3",
       from: 25,
       rest: 48,
       week: "Step 2",
@@ -43,7 +38,6 @@ window.SITE = {
       text: "Bespoke built-in furniture and elegant storage bring functionality and character to the room.",
     },
     {
-      file: "stage-4",
       from: 56,
       rest: 63,
       week: "Step 3",
@@ -52,7 +46,6 @@ window.SITE = {
       text: "Carefully selected furniture transforms the space into a welcoming living environment.",
     },
     {
-      file: "stage-5",
       from: 65,
       rest: 75,
       week: "Step 4",
@@ -61,7 +54,6 @@ window.SITE = {
       text: "Layered lighting and warm details bring depth, atmosphere and elegance to the interior.",
     },
     {
-      file: "stage-6",
       from: 88,
       rest: 91,
       week: "Done",
@@ -71,9 +63,6 @@ window.SITE = {
       button: "Request a site visit",
     },
   ],
-
-  // Colours shown in the opening until the pictures are in the folder.
-  tints: ["#8b8d92", "#7a6247", "#5e4630", "#6b5a48", "#4d3f33", "#2e2620"],
 
   about: {
     title: "Every great home starts with a plan.",
