@@ -210,13 +210,20 @@
   // The frames are 4K, and one of them decoded takes about 33 MB, so they are
   // never all decoded at once. The files are fetched a few at a time and held
   // compressed; only those around the scroll position are decoded, off the
-  // main thread, cropped and sized to the canvas.
+  // main thread, cropped and sized to the canvas. Phones and tablets get a
+  // 1920 x 1080 copy of the film ("small" in the manifest), which downloads
+  // and decodes about four times faster.
   const FILM = "assets/film/";
   const FETCHES = 4;    // files downloading at once
   const DECODES = 1;    // more at once makes scrolling stutter
   const KEEP_EVERY = 15; // these stay decoded, so a jump always has something near
-  // How much decoded picture to hold: less on phones and low-memory devices.
-  const BUDGET = (window.matchMedia("(pointer: coarse)").matches || navigator.deviceMemory <= 4 ? 128 : 384) * 1048576;
+  // Which set of frames. The poster in index.html uses the same test.
+  const LIGHT = window.matchMedia("(pointer: coarse), (max-width: 1024px)").matches
+    || Boolean(navigator.connection && navigator.connection.saveData);
+  // How much decoded picture to hold.
+  const BUDGET = (LIGHT || navigator.deviceMemory <= 4 ? 96 : 256) * 1048576;
+  let folder = FILM;    // where the chosen set is
+  let background = false; // whether to fetch ahead of what is on screen
   let film = null;      // one slot per frame: the decoded picture, when there is one
   let files = [];       // the compressed files, once fetched
   let sizes = [];       // the canvas size each decoded picture was made for
@@ -237,10 +244,13 @@
   const bytes = (i) => film[i].width * film[i].height * 4;
   const sizeKey = () => `${wantW}x${wantH}`;
 
-  function startFilm({ count, width, height, version: v }) {
-    version = v;
-    filmW = width;
-    filmH = height;
+  function startFilm(manifest) {
+    const { count } = manifest;
+    const set = LIGHT && manifest.small ? manifest.small : manifest;
+    version = manifest.version;
+    folder = FILM + (set.dir || "");
+    filmW = set.width;
+    filmH = set.height;
     film = new Array(count);
     files = new Array(count);
     sizes = new Array(count);
@@ -252,8 +262,27 @@
     measure();
     centre = Math.floor(filmFraction(target) * (count - 1));
     drawn = -1;
-    onResize(); // sets the decode size and starts loading
+    // Sets the decode size and starts loading. At the top of the page, wait
+    // for the poster first: it is the same file, so it is not fetched twice.
+    if (centre || poster.complete) onResize();
+    else ["load", "error"].forEach((type) => poster.addEventListener(type, onResize, { once: true }));
   }
+
+  // Until the page has finished loading, or the visitor does something, only
+  // the frame on screen is fetched.
+  const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+  function fetchAhead() {
+    if (background) return;
+    background = true;
+    inputs.forEach((type) => window.removeEventListener(type, fetchAhead));
+    load();
+  }
+  inputs.forEach((type) => window.addEventListener(type, fetchAhead, { passive: true }));
+  const whenIdle = () => (window.requestIdleCallback
+    ? requestIdleCallback(fetchAhead, { timeout: 1500 })
+    : setTimeout(fetchAhead, 300));
+  if (document.readyState === "complete") whenIdle();
+  else window.addEventListener("load", whenIdle, { once: true });
 
   // The frames worth having decoded now, most urgent first: the two on screen,
   // then outwards (twice as far ahead as behind), as many as the budget holds.
@@ -263,6 +292,7 @@
     const add = (i) => { if (i >= 0 && i < film.length && list.length < room && !list.includes(i)) list.push(i); };
     add(centre);
     add(centre + 1);
+    for (let d = 2; d <= 6; d++) add(centre + heading * d);
     add(film.length - 1);
     for (let i = 0; i < film.length; i += KEEP_EVERY) if (room > 16) add(i);
     for (let d = 1; d < film.length && list.length < room; d++) {
@@ -299,6 +329,10 @@
   }
 
   function fetchNext(list) {
+    if (!background) {
+      if (!files[centre] && !fetching.size && !failed.has(centre)) fetchFrame(centre);
+      return;
+    }
     while (fetching.size < FETCHES) {
       const free = (i) => !files[i] && !fetching.has(i) && !failed.has(i);
       let i = list.find(free);
@@ -309,9 +343,9 @@
   }
 
   function fetchFrame(i, again = true) {
-    const url = `${FILM}f-${String(i + 1).padStart(4, "0")}.webp?v=${version}`;
+    const url = `${folder}f-${String(i + 1).padStart(4, "0")}.webp?v=${version}`;
     fetching.add(i);
-    fetch(url)
+    fetch(url, { priority: i === centre ? "high" : "low" })
       .then((res) => {
         if (!res.ok) throw new Error(`${res.status} ${url}`);
         return res.blob();
@@ -385,6 +419,9 @@
     if (!film) return;
     const apply = () => { wantW = W; wantH = H; frameBytes = 0; load(); };
     if (W && H) {
+      // A phone's address bar sliding in or out changes the height a little.
+      // The pictures already decoded still cover the canvas, so keep them.
+      if (wantW && Math.abs(W - wantW) < wantW * 0.2 && Math.abs(H - wantH) < wantH * 0.2) return;
       if (wantW && wantH) sizing = setTimeout(apply, 200);
       else apply();
       return;
@@ -494,8 +531,18 @@
     return li;
   });
 
+  // One screen of scrolling. A phone's address bar changes the window's height
+  // during a scroll; ignoring that keeps the picture from jumping.
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  let screenful = 0;
+  function screenHeight() {
+    const h = window.innerHeight;
+    if (!touch || !screenful || Math.abs(h - screenful) > screenful * 0.2) screenful = h;
+    return screenful;
+  }
+
   function goTo(i) {
-    const top = build.getBoundingClientRect().top + window.scrollY + i * STRETCH * window.innerHeight;
+    const top = build.getBoundingClientRect().top + window.scrollY + i * STRETCH * screenHeight();
     window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
   }
 
@@ -541,7 +588,7 @@
   function measure() {
     if (build.offsetParent === null) { bar.classList.add("on-page"); return; }
     const box = build.getBoundingClientRect();
-    target = clamp(-box.top / (STRETCH * window.innerHeight), 0, LAST);
+    target = clamp(-box.top / (STRETCH * screenHeight()), 0, LAST);
     // The header is light over the opening and dark over the rest of the page.
     bar.classList.toggle("on-page", build.offsetParent === null || box.bottom < 70);
   }
@@ -575,16 +622,26 @@
     requestFrame();
   }
 
+  let pageWidth = 0;
   function onResize() {
-    // Sharp on high-density screens, up to 1920 across: beyond that decoding
-    // and drawing the frames cannot keep up with scrolling.
+    // Sharp on high-density screens, up to 1920 across (beyond that decoding
+    // and drawing cannot keep up with scrolling), and never taller than the
+    // frames themselves.
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const shrink = Math.min(1, 1920 / (canvas.clientWidth * ratio));
-    canvas.width = Math.round(canvas.clientWidth * ratio * shrink);
-    canvas.height = Math.round(canvas.clientHeight * ratio * shrink);
+    const shrink = Math.min(1, 1920 / (canvas.clientWidth * ratio), (filmH || 1080) / (canvas.clientHeight * ratio));
+    const W = Math.round(canvas.clientWidth * ratio * shrink) || 0;
+    const H = Math.round(canvas.clientHeight * ratio * shrink) || 0;
+    // Setting a canvas's size clears it, so only when it has changed.
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
     sizeFilm(canvas.width, canvas.height);
     measure();
-    shown = target;
+    // Jump straight there after a real layout change, but not when only the
+    // height moved (the address bar, during a scroll).
+    if (window.innerWidth !== pageWidth) shown = target;
+    pageWidth = window.innerWidth;
     drawn = -1;
     lastFrame = 0;
     requestFrame();
@@ -668,6 +725,7 @@
       else a.removeAttribute("aria-current");
     });
     window.scrollTo(0, 0);
+    pageWidth = 0;
     onResize();
   }
 
