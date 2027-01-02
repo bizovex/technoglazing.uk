@@ -1,0 +1,46 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<div class="dash-stats">
+  {% for label, value, key, query in cards %}<a class="dash-card" href="{% url 'dashboard:list' key %}?{{ query }}"><span class="dash-stat-top"><span>{{ label }}</span><span class="dash-ico" data-icon="{% if query == 'category__section=residential' %}residential{% elif query == 'category__section=commercial' %}commercial{% else %}{{ key }}{% endif %}" aria-hidden="true"></span></span><strong>{{ value }}</strong></a>{% endfor %}
+  {% if recent_enquiries is not None %}
+  <a class="dash-card" href="{% url 'dashboard:enquiries' %}"><span class="dash-stat-top"><span>Contact enquiries</span><span class="dash-ico" data-icon="enquiries" aria-hidden="true"></span></span><strong>{{ total_enquiries }}</strong></a>
+  <a class="dash-card" href="{% url 'dashboard:enquiries' %}?status=new"><span class="dash-stat-top"><span>New enquiries</span><span class="dash-ico" data-icon="enquiries" aria-hidden="true"></span></span><strong>{{ new_enquiries }}</strong></a>
+  {% endif %}
+</div>
+<section class="dash-card">
+  <h2>Quick actions</h2>
+  <div class="dash-actions">
+    {% if recent_projects is not None %}
+    <a class="dash-btn is-primary" href="{% url 'dashboard:add' 'projects' %}">Add project</a>
+    <a class="dash-btn" href="{% url 'dashboard:add' 'testimonials' %}">Add testimonial</a>
+    <a class="dash-btn" href="{% url 'dashboard:add' 'services' %}">Add service</a>
+    <a class="dash-btn" href="{% url 'dashboard:media' %}">Upload media</a>
+    {% endif %}
+    {% if recent_enquiries is not None %}<a class="dash-btn" href="{% url 'dashboard:enquiries' %}">View enquiries</a>{% endif %}
+  </div>
+</section>
+<div class="dash-columns">
+  {% for title, rows in charts %}
+  <section class="dash-card">
+    <h2>{{ title }}</h2>
+    <table class="dash-bars"><tbody>
+      {% for label, value, percent in rows %}<tr title="{{ label }}: {{ value }}"><th scope="row">{{ label }}</th><td><span style="width:{{ percent }}%"></span></td><td class="dash-num">{{ value }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endfor %}
+  {% if recent_projects is not None %}
+  <section class="dash-card"><h2>Recent projects</h2><div class="dash-scroll"><table class="dash-table"><tbody>
+    {% for p in recent_projects %}<tr><td><a href="{% url 'dashboard:edit' 'projects' p.pk %}">{{ p.title }}</a></td><td>{{ p.category }}</td><td><span class="dash-badge{% if p.published %} is-on{% endif %}">{{ p.published|yesno:"Published,Draft" }}</span></td></tr>
+    {% empty %}<tr><td>No projects yet.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+  {% endif %}
+  {% if recent_enquiries is not None %}
+  <section class="dash-card"><h2>Recent enquiries</h2><div class="dash-scroll"><table class="dash-table"><tbody>
+    {% for e in recent_enquiries %}<tr><td><a href="{% url 'dashboard:enquiry' e.pk %}">{{ e.name }}</a></td><td>{{ e.created_at|date:"j M, H:i" }}</td><td><span class="dash-badge is-{{ e.status }}">{{ e.get_status_display }}</span></td></tr>
+    {% empty %}<tr><td>No enquiries yet.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+  {% endif %}
+</div>
+{% endblock %}

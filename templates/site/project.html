@@ -1,0 +1,21 @@
+{% extends "site/base.html" %}
+{% block main %}
+<section class="cms-block cms-first"><div class="wrap">
+  <p class="cms-crumb"><a href="{% url 'home' %}">Home</a> / <a href="{{ project.category.get_absolute_url }}">{{ project.category.name }}</a></p>
+  <h1 class="display">{{ project.title }}</h1>
+  {% if project.short_description %}<p class="lede">{{ project.short_description }}</p>{% endif %}
+  {% with cover=project.cover %}{% if cover %}<img class="cms-hero" src="{{ cover.url }}"{% if cover.srcset %} srcset="{{ cover.srcset }}" sizes="100vw"{% endif %} alt="{{ cover.alt|default:project.title }}" fetchpriority="high">{% endif %}{% endwith %}
+  <dl class="sheet cms-facts">
+    {% if project.location %}<div><dt>Location</dt><dd>{{ project.location }}</dd></div>{% endif %}
+    {% if project.project_type %}<div><dt>Type</dt><dd>{{ project.project_type }}</dd></div>{% endif %}
+    {% if project.client %}<div><dt>Client</dt><dd>{{ project.client }}</dd></div>{% endif %}
+    {% if project.completion_date %}<div><dt>Completed</dt><dd>{{ project.completion_date|date:"F Y" }}</dd></div>{% endif %}
+    {% if services %}<div><dt>Services</dt><dd>{% for s in services %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+  </dl>
+  {% if project.description %}<div class="cms-text">{{ project.description|linebreaks }}</div>{% endif %}
+</div></section>
+{% with images=project.gallery.all %}{% if images %}<section class="cms-block"><div class="wrap"><h2 class="display">Gallery.</h2>{% include "site/parts/gallery.html" %}</div></section>{% endif %}{% endwith %}
+{% if testimonials %}<section class="cms-block"><div class="wrap">{% include "site/parts/quotes.html" with quotes=testimonials %}</div></section>{% endif %}
+{% if related %}<section class="cms-block"><div class="wrap"><h2 class="display">Related projects.</h2>{% include "site/parts/projects.html" with projects=related %}</div></section>{% endif %}
+{% include "site/parts/contact_cta.html" %}
+{% endblock %}

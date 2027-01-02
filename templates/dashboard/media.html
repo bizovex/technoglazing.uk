@@ -1,0 +1,24 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Media library{% endblock %}
+{% block crumbs %} / Media library{% endblock %}
+{% block content %}
+<h1>Media library</h1>
+<form method="post" enctype="multipart/form-data" class="dash-card dash-form">
+  {% csrf_token %}
+  {% for field in upload %}{% include "dashboard/field.html" %}{% endfor %}
+  <small>JPG, PNG, WebP and SVG up to 10 MB (SVG 500 KB); MP4 and WebM up to 50 MB. Originals are kept unchanged.</small>
+  <div class="dash-actions"><button class="dash-btn is-primary">Upload</button></div>
+</form>
+<form class="dash-filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search">
+  <select name="kind" aria-label="File type"><option value="">All types</option>{% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="dash-btn">Apply</button>
+</form>
+<ul class="dash-media">
+  {% for a in page %}
+  <li class="dash-card"><a href="{% url 'dashboard:media-edit' a.pk %}">{% if a.kind == "video" %}<span class="dash-video">Video</span>{% else %}<img src="{{ a.thumb }}" alt="{{ a.alt }}" loading="lazy">{% endif %}<span>{{ a }}</span></a>
+    <small>{% if a.width %}{{ a.width }}×{{ a.height }} · {% endif %}{{ a.size|filesizeformat }}</small></li>
+  {% empty %}<li>No files found.</li>{% endfor %}
+</ul>
+{% include "dashboard/pager.html" %}
+{% endblock %}

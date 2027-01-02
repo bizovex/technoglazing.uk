@@ -1,0 +1,24 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Enquiries{% endblock %}
+{% block crumbs %} / Enquiries{% endblock %}
+{% block content %}
+<div class="dash-head"><h1>{% if params.archived == "1" %}Archived enquiries{% else %}Enquiries{% endif %}</h1>
+  <a class="dash-btn" href="{% url 'dashboard:enquiry-export' %}?{{ querystring }}">Export CSV</a></div>
+<form class="dash-filters" method="get">
+  <input type="search" name="q" value="{{ params.q }}" placeholder="Name, email or phone" aria-label="Search">
+  <select name="status" aria-label="Status"><option value="">Any status</option>{% for value, label in statuses %}<option value="{{ value }}"{% if value == params.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label>From <input type="date" name="from" value="{{ params.from }}"></label>
+  <label>To <input type="date" name="to" value="{{ params.to }}"></label>
+  <select name="archived" aria-label="Archive"><option value="">Current</option><option value="1"{% if params.archived == "1" %} selected{% endif %}>Archived</option></select>
+  <button class="dash-btn">Apply</button>
+  {% if querystring %}<a class="dash-link" href="{% url 'dashboard:enquiries' %}">Clear</a>{% endif %}
+</form>
+<div class="dash-card dash-scroll"><table class="dash-table">
+  <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Service</th><th>Received</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for e in page %}<tr><td><a href="{% url 'dashboard:enquiry' e.pk %}">{{ e.name }}</a></td><td>{{ e.phone }}</td><td>{{ e.email|default:"—" }}</td><td>{{ e.service_type|default:"—" }}</td><td>{{ e.created_at|date:"j M Y, H:i" }}</td><td><span class="dash-badge is-{{ e.status }}">{{ e.get_status_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="6">No enquiries found.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include "dashboard/pager.html" %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "dashboard/base.html" %}
+{% block title %}User{% endblock %}
+{% block crumbs %} / <a href="{% url 'dashboard:users' %}">Users</a> / {{ account.username|default:"New" }}{% endblock %}
+{% block content %}
+<h1>{{ account.username|default:"Add user" }}</h1>
+<form method="post" class="dash-card dash-form" novalidate>{% csrf_token %}
+  {% for error in form.non_field_errors %}<p class="dash-alert is-error">{{ error }}</p>{% endfor %}
+  {% for field in form %}{% include "dashboard/field.html" %}{% endfor %}
+  <p class="dash-note">Super Admin: everything. Admin: content, company settings and enquiries. Content Manager: website content only.</p>
+  <div class="dash-actions"><button class="dash-btn is-primary">Save</button></div>
+</form>
+{% endblock %}

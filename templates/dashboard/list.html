@@ -1,0 +1,42 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ resource.title }}{% endblock %}
+{% block crumbs %} / {{ resource.title }}{% endblock %}
+{% block content %}
+<div class="dash-head">
+  <h1>{{ resource.title }}</h1>
+  {% if resource.can_add %}<a class="dash-btn is-primary" href="{% url 'dashboard:add' resource.key %}?{{ querystring }}">Add new</a>{% endif %}
+</div>
+{% if resource.note %}<p class="dash-note">{{ resource.note }}</p>{% endif %}
+{% if resource.search or filters %}
+<form class="dash-filters" method="get">
+  {% if resource.search %}<input type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search">{% endif %}
+  {% for f in filters %}<select name="{{ f.name }}" aria-label="{{ f.label }}"><option value="">{{ f.label }}: all</option>{% for value, label in f.choices %}<option value="{{ value }}"{% if value|stringformat:"s" == f.value %} selected{% endif %}>{{ f.label }}: {{ label }}</option>{% endfor %}</select>{% endfor %}
+  <button class="dash-btn">Apply</button>
+  {% if querystring %}<a class="dash-link" href="{% url 'dashboard:list' resource.key %}">Clear</a>{% endif %}
+</form>
+{% endif %}
+<div class="dash-card dash-scroll">
+<table class="dash-table">
+  <thead><tr>{% for label, attr in resource.columns %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col"><span class="dash-hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      {% for cell in row.cells %}<td>{% if forloop.first %}<a href="{% url 'dashboard:edit' resource.key row.obj.pk %}">{{ cell|default_if_none:"—" }}</a>{% elif cell is True %}<span class="dash-badge is-on">Yes</span>{% elif cell is False %}<span class="dash-badge">No</span>{% else %}{{ cell|default_if_none:"—"|truncatechars:70 }}{% endif %}</td>{% endfor %}
+      <td class="dash-rowactions">
+        {% if resource.sortable and not querystring %}
+          <form method="post" action="{% url 'dashboard:move' resource.key row.obj.pk 'up' %}">{% csrf_token %}<button class="dash-btn" aria-label="Move up">↑</button></form>
+          <form method="post" action="{% url 'dashboard:move' resource.key row.obj.pk 'down' %}">{% csrf_token %}<button class="dash-btn" aria-label="Move down">↓</button></form>
+        {% endif %}
+        {% if resource.toggle %}<form method="post" action="{% url 'dashboard:toggle' resource.key row.obj.pk %}">{% csrf_token %}<input type="hidden" name="back" value="{{ querystring }}"><button class="dash-btn">{% if resource.toggle == "enabled" %}{{ row.on|yesno:"Disable,Enable" }}{% else %}{{ row.on|yesno:"Unpublish,Publish" }}{% endif %}</button></form>{% endif %}
+        <a class="dash-btn" href="{% url 'dashboard:edit' resource.key row.obj.pk %}">Edit</a>
+        {% if resource.can_delete %}<a class="dash-btn is-danger" href="{% url 'dashboard:delete' resource.key row.obj.pk %}">Delete</a>{% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="9">Nothing here yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "dashboard/pager.html" %}
+{% endblock %}

@@ -1,0 +1,41 @@
+{% with s=block.section %}
+{% if block.type == "doors" %}
+    <section class="doors">
+      <div class="wrap">
+        {% if s %}<h2 class="display">{{ s.heading }}</h2>
+        {% if s.subheading %}<p class="lede">{{ s.subheading }}</p>{% endif %}
+        {% if s.description %}<p class="cms-text">{{ s.description|linebreaksbr }}</p>{% endif %}{% endif %}
+        <div class="doors-row">
+          {% for card in block.cards %}<a class="door-card" href="{{ card.button_url|default:'#home' }}">{% if card.image %}<img src="{{ card.image.url }}" alt="{{ card.image.alt }}" loading="lazy" decoding="async" width="{{ card.image.width }}" height="{{ card.image.height }}">{% endif %}<span>{{ card.heading }}</span><small>{{ card.description }}</small></a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+{% elif block.type == "cta" %}
+    <!-- The promise -->
+    <section class="band{% if s.background == 'dark' %} cms-dark{% endif %}">
+      <div class="wrap band-grid">
+        <h2 class="display" id="bandTitle">{{ s.heading }}</h2>
+        <div>
+          <p id="bandText">{{ s.description }}</p>
+          {% if s.image %}<img class="cms-image" src="{{ s.image.url }}" alt="{{ s.image.alt }}" loading="lazy">{% endif %}
+          {% if s.button_text and s.button_url %}<p><a class="btn cms-btn" href="{{ s.button_url }}">{{ s.button_text }}</a></p>{% endif %}
+        </div>
+      </div>
+    </section>
+{% else %}
+    <section class="cms-block{% if s.background == 'light' %} cms-light{% endif %}">
+      <div class="wrap">
+        <h2 class="display">{{ s.heading }}</h2>
+        {% if s.subheading %}<p class="lede">{{ s.subheading }}</p>{% endif %}
+        {% if s.description %}<p class="cms-text">{{ s.description|linebreaksbr }}</p>{% endif %}
+        {% if s.image %}<img class="cms-image" src="{{ s.image.url }}" alt="{{ s.image.alt }}" loading="lazy">{% endif %}
+        {% if block.type == "featured" %}{% include "site/parts/projects.html" with projects=block.items prefix="" %}
+        {% elif block.type == "testimonials" %}{% include "site/parts/quotes.html" with quotes=block.items %}
+        {% elif block.type == "why" %}{% include "site/parts/why.html" with items=block.items %}
+        {% elif block.type == "services" %}<ul class="work-grid">{% for item in block.items %}<li>{% include "site/parts/picture.html" with asset=item.image %}<h3>{% if item.full_description %}<a href="{{ item.get_absolute_url }}">{{ item.name }}</a>{% else %}{{ item.name }}{% endif %}</h3><p>{{ item.short_description }}</p></li>{% endfor %}</ul>{% endif %}
+        {% if s.button_text and s.button_url %}<p class="cms-actions"><a class="btn" href="{{ s.button_url }}">{{ s.button_text }}</a></p>{% endif %}
+      </div>
+    </section>
+{% endif %}
+{% endwith %}

@@ -1,0 +1,1 @@
+{% if company.logo_mark %}<img src="{{ company.logo_mark.url }}" alt="">{% endif %}{% if word %}<img src="{{ word.url }}" alt="{{ company.full_name }}"{% if plain %} style="filter:none"{% endif %}{% if not company.logo_mark %} class="cms-word"{% endif %}>{% else %}{{ company.name }}{% if company.legal_suffix %}<small>{{ company.legal_suffix }}</small>{% endif %}{% endif %}

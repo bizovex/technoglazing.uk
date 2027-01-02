@@ -1,0 +1,13 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Users{% endblock %}
+{% block crumbs %} / Users{% endblock %}
+{% block content %}
+<div class="dash-head"><h1>Users</h1><a class="dash-btn is-primary" href="{% url 'dashboard:user-add' %}">Add user</a></div>
+<div class="dash-card dash-scroll"><table class="dash-table">
+  <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+  {% for account, account_role in users %}<tr><td><a href="{% url 'dashboard:user-edit' account.pk %}">{{ account.username }}</a></td><td>{{ account.email }}</td><td>{{ account_role }}</td><td><span class="dash-badge{% if account.is_active %} is-on{% endif %}">{{ account.is_active|yesno:"Yes,No" }}</span></td>
+    <td class="dash-rowactions"><a class="dash-btn" href="{% url 'dashboard:user-edit' account.pk %}">Edit</a>{% if account.pk != user.pk %}<a class="dash-btn is-danger" href="{% url 'dashboard:user-delete' account.pk %}">Delete</a>{% endif %}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

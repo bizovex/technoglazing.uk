@@ -1,0 +1,10 @@
+{% load dash_ui %}{% dash_company as brand %}
+<div class="dash-brand">
+  <span class="dash-logo">
+    {% if brand.logo_mark %}<img class="is-mark" src="{{ brand.logo_mark.url }}" alt="">{% endif %}
+    {% if brand.light_logo %}<img class="is-word" src="{{ brand.light_logo.url }}" alt="{{ brand.name }}">
+    {% elif brand.show_wordmark and brand.logo_word %}<img class="is-word" src="{{ brand.logo_word.url }}" alt="{{ brand.name }}">
+    {% else %}{{ brand.name|default:"Website" }}{% endif %}
+  </span>
+  <small>Management</small>
+</div>

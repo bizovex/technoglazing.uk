@@ -1,0 +1,13 @@
+{% with images=content.gallery.all %}{% if content.pk and images %}
+<section class="cms-block"><div class="wrap">
+  <h2 class="display">{{ content.gallery_heading|default:"Gallery." }}</h2>
+  {% include "site/parts/gallery.html" %}
+</div></section>
+{% endif %}{% endwith %}
+{% if content.cta_heading %}
+<section class="band"><div class="wrap band-grid">
+  <h2 class="display">{{ content.cta_heading }}</h2>
+  <div><p>{{ content.cta_text }}</p>
+  {% if content.cta_button_text and content.cta_button_url %}<p><a class="btn cms-btn" href="{{ content.cta_button_url }}">{{ content.cta_button_text }}</a></p>{% endif %}</div>
+</div></section>
+{% endif %}

@@ -1,0 +1,30 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ enquiry.name }}{% endblock %}
+{% block crumbs %} / <a href="{% url 'dashboard:enquiries' %}">Enquiries</a> / {{ enquiry.name }}{% endblock %}
+{% block content %}
+<h1>{{ enquiry.name }}</h1>
+<div class="dash-columns">
+  <div class="dash-card">
+    <dl class="dash-details">
+      <dt>Received</dt><dd>{{ enquiry.created_at|date:"j F Y, H:i" }}</dd>
+      <dt>Phone</dt><dd><a href="tel:{{ enquiry.phone }}">{{ enquiry.phone }}</a></dd>
+      <dt>Email</dt><dd>{% if enquiry.email %}<a href="mailto:{{ enquiry.email }}">{{ enquiry.email }}</a>{% else %}—{% endif %}</dd>
+      <dt>Subject</dt><dd>{{ enquiry.subject|default:"—" }}</dd>
+      <dt>Service type</dt><dd>{{ enquiry.service_type|default:"—" }}</dd>
+      <dt>Message</dt><dd>{{ enquiry.message|default:"—"|linebreaksbr }}</dd>
+    </dl>
+  </div>
+  <div>
+    <form method="post" class="dash-card dash-form">{% csrf_token %}
+      {% for field in form %}{% include "dashboard/field.html" %}{% endfor %}
+      <div class="dash-actions"><button class="dash-btn is-primary">Update</button></div>
+    </form>
+    <form method="post" class="dash-card dash-form">{% csrf_token %}
+      <h2>Internal notes</h2>
+      {% for n in notes %}<p class="dash-comment"><small>{{ n.author.username|default:"Former user" }} · {{ n.created_at|date:"j M Y, H:i" }}</small><br>{{ n.text|linebreaksbr }}</p>{% endfor %}
+      {% for field in note %}{% include "dashboard/field.html" %}{% endfor %}
+      <div class="dash-actions"><button class="dash-btn" name="add_note">Add note</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ meta.title }}</title>
+  {% if meta.description %}<meta name="description" content="{{ meta.description }}">{% endif %}
+  <meta name="theme-color" content="{{ company.primary_color|default:'#131822' }}">
+  {% if meta.noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}
+  {% if meta.canonical %}<link rel="canonical" href="{{ meta.canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ meta.social_title }}">
+  <meta property="og:description" content="{{ meta.social_description }}">
+  <meta property="og:url" content="{{ meta.canonical }}">
+  <meta property="og:site_name" content="{{ company.full_name }}">
+  {% if meta.image %}<meta property="og:image" content="{{ meta.image }}">
+  <meta property="og:image:alt" content="{{ meta.image_alt }}">
+  <meta name="twitter:card" content="summary_large_image">{% endif %}{% endif %}
+  {% if company.favicon %}<link rel="icon" href="{{ company.favicon.url }}">{% endif %}
+  {% if meta.json_ld %}<script type="application/ld+json">{{ meta.json_ld }}</script>{% endif %}
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'styles.css' %}?v=4k-2">
+  <link rel="stylesheet" href="{% static 'site/cms.css' %}">
+  {% if theme_css %}<style>{{ theme_css }}</style>{% endif %}
+</head>
+<body>
+  {% block panes %}{% endblock %}
+  <header class="bar{% block barclass %} on-page{% endblock %}" id="bar">
+    <a class="mark" href="{{ home_href }}">{% include "site/parts/logo.html" with word=wordmark %}</a>
+    <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav class="nav" id="nav" aria-label="Main">
+      {% for item in nav.header %}<a{% if item.is_button %} class="btn btn-small"{% endif %} href="{{ item.href }}"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+
+  <main>
+    {% block main %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      {% if footer.show_logo %}<a class="mark" href="{{ home_href }}">{% include "site/parts/logo.html" with word=footer_wordmark plain=company.dark_logo %}</a>{% else %}<span></span>{% endif %}
+      <p>{% if company.location_line %}{{ company.location_line }}<br>{% endif %}{% if company.phone %}<a href="{{ phone_href }}">{{ company.phone }}</a>{% endif %}{% if company.phone_secondary %}<br><a href="{{ phone2_href }}">{{ company.phone_secondary }}</a>{% endif %}{% if company.email %}<br><a href="mailto:{{ company.email }}">{{ company.email }}</a>{% endif %}{% for social in socials %}<br><a href="{{ social.url }}" target="_blank" rel="noopener">{{ social.label }}</a>{% endfor %}</p>
+      <p class="footer-note">{{ footer.note }}</p>
+      {% if footer.description %}<p class="cms-footer-text">{{ footer.description|linebreaksbr }}</p>{% endif %}
+      {% if nav.footer_quick %}<ul>{% for item in nav.footer_quick %}<li><a href="{{ item.href }}"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a></li>{% endfor %}</ul>{% endif %}
+      {% if nav.footer_service %}<ul>{% for item in nav.footer_service %}<li><a href="{{ item.href }}"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a></li>{% endfor %}</ul>{% endif %}
+      {% if footer.cta_text and footer_cta %}<p><a class="cms-link" href="{{ footer_cta }}">{{ footer.cta_text }}</a></p>{% endif %}
+      {% if company.tagline %}<p>{{ company.tagline }}</p>{% endif %}
+      {% if company.established_year %}<p>Established {{ company.established_year }}</p>{% endif %}
+      {% if company.registration_details %}<p>{{ company.registration_details }}</p>{% endif %}
+      {% if copyright %}<p>{{ copyright }}</p>{% endif %}
+    </div>
+  </footer>
+  {% block scripts %}<script src="{% static 'site/pages.js' %}"></script>{% endblock %}
+</body>
+</html>

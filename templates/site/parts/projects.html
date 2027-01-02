@@ -1,0 +1,1 @@
+<ul class="work-grid">{% for item in projects %}<li><a class="cms-card" href="{{ item.get_absolute_url }}">{% include "site/parts/picture.html" with asset=item.cover %}<h3>{{ item.title }}</h3><p>{{ item.short_description|default:item.location }}</p></a></li>{% endfor %}</ul>

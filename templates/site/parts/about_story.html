@@ -1,0 +1,9 @@
+{% if about.story or about.history or about.mission or about.vision or about.values %}
+<section class="cms-block"><div class="wrap cms-columns">
+  {% if about.story %}<div><h3>Our story</h3><p>{{ about.story|linebreaksbr }}</p></div>{% endif %}
+  {% if about.history %}<div><h3>History</h3><p>{{ about.history|linebreaksbr }}</p></div>{% endif %}
+  {% if about.mission %}<div><h3>Mission</h3><p>{{ about.mission|linebreaksbr }}</p></div>{% endif %}
+  {% if about.vision %}<div><h3>Vision</h3><p>{{ about.vision|linebreaksbr }}</p></div>{% endif %}
+  {% if about.values %}<div><h3>Values</h3><p>{{ about.values|linebreaksbr }}</p></div>{% endif %}
+</div></section>
+{% endif %}

@@ -1,0 +1,5 @@
+<ul class="cms-quotes">{% for q in quotes %}<li>
+  {% if q.rating %}<p class="cms-stars" aria-label="Rated {{ q.rating }} out of 5">{% for i in "12345" %}{% if forloop.counter <= q.rating %}★{% else %}☆{% endif %}{% endfor %}</p>{% endif %}
+  <blockquote>{{ q.content|linebreaksbr }}</blockquote>
+  <div class="cms-who">{% if q.image %}<img src="{{ q.image.thumb }}" alt="" loading="lazy">{% endif %}<p><strong>{{ q.name }}</strong>{% if q.designation or q.company %}<br>{{ q.designation }}{% if q.designation and q.company %}, {% endif %}{{ q.company }}{% endif %}{% if q.project and q.project.published %}<br><a class="cms-link" href="{{ q.project.get_absolute_url }}">{{ q.project.title }}</a>{% endif %}</p></div>
+</li>{% endfor %}</ul>

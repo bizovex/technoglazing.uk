@@ -1,0 +1,13 @@
+{% extends "site/base.html" %}
+{% block main %}
+<section class="cms-block cms-first"><div class="wrap">
+  {% if service.icon %}<img class="cms-icon" src="{{ service.icon.url }}" alt="">{% endif %}
+  <h1 class="display">{{ service.name }}</h1>
+  {% if service.short_description %}<p class="lede">{{ service.short_description }}</p>{% endif %}
+  {% if service.image %}<img class="cms-hero" src="{{ service.image.url }}" alt="{{ service.image.alt|default:service.name }}">{% endif %}
+  {% if service.full_description %}<div class="cms-text">{{ service.full_description|linebreaks }}</div>{% endif %}
+  {% if gallery %}{% include "site/parts/gallery.html" with images=gallery %}{% endif %}
+</div></section>
+{% if projects %}<section class="cms-block"><div class="wrap"><h2 class="display">Related projects.</h2>{% include "site/parts/projects.html" %}</div></section>{% endif %}
+{% include "site/parts/contact_cta.html" %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ asset }}{% endblock %}
+{% block crumbs %} / <a href="{% url 'dashboard:media' %}">Media library</a> / {{ asset }}{% endblock %}
+{% block content %}
+<h1>{{ asset }}</h1>
+<div class="dash-columns">
+  <div class="dash-card">
+    {% if asset.kind == "video" %}<video class="dash-preview" src="{{ asset.file.url }}" controls></video>{% else %}<img class="dash-preview" src="{{ asset.url }}" alt="{{ asset.alt }}">{% endif %}
+    <p><a class="dash-link" href="{{ asset.file.url }}" target="_blank" rel="noopener">Open the original</a></p>
+    <h2>Used by</h2>
+    <ul>{% for item in used %}<li>{{ item }}</li>{% empty %}<li>Nothing yet.</li>{% endfor %}</ul>
+  </div>
+  <form method="post" class="dash-card dash-form">{% csrf_token %}
+    {% for field in form %}{% include "dashboard/field.html" %}{% endfor %}
+    <div class="dash-actions"><button class="dash-btn is-primary">Save</button><a class="dash-btn is-danger" href="{% url 'dashboard:media-delete' asset.pk %}">Delete</a></div>
+  </form>
+</div>
+{% endblock %}

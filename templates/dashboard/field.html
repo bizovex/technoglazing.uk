@@ -1,0 +1,5 @@
+<div class="dash-field{% if field.errors %} has-error{% endif %}{% if field.widget_type == 'checkbox' %} is-check{% endif %}{% if field.widget_type == 'checkboxselectmultiple' %} is-list{% endif %}">
+  {{ field.label_tag }}{{ field }}
+  {% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}
+  {% for error in field.errors %}<p class="dash-error">{{ error }}</p>{% endfor %}
+</div>

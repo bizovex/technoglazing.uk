@@ -1,0 +1,48 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ resource.title }}{% endblock %}
+{% block crumbs %} / {% if resource.singleton %}{{ resource.title }}{% else %}<a href="{% url 'dashboard:list' resource.key %}">{{ resource.title }}</a> / {% if creating %}New{% else %}{{ object }}{% endif %}{% endif %}{% endblock %}
+{% block content %}
+<div class="dash-head">
+  <h1>{% if resource.singleton %}{{ resource.title }}{% elif creating %}Add new{% else %}{{ object }}{% endif %}</h1>
+  {% if public_url %}<a class="dash-btn" href="{{ public_url }}" target="_blank" rel="noopener">View page</a>{% endif %}
+</div>
+{% if resource.note %}<p class="dash-note">{{ resource.note }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="dash-form" novalidate data-guard>
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<p class="dash-alert is-error">{{ error }}</p>{% endfor %}
+  {% for title, fields in groups %}
+  <fieldset class="dash-card"><legend>{{ title }}</legend>
+    {% for field in fields %}{% include "dashboard/field.html" %}{% endfor %}
+  </fieldset>
+  {% endfor %}
+  {% if add_form %}
+  <fieldset class="dash-card"><legend>Pictures</legend>
+    {% if formset is not None %}
+    {{ formset.management_form }}
+    {% for error in formset.non_form_errors %}<p class="dash-error">{{ error }}</p>{% endfor %}
+    <ul class="dash-gallery" data-sortable>
+      {% for row in formset %}
+      <li draggable="true">
+        {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}
+        <img src="{{ row.instance.image.thumb }}" alt="">
+        <label>Caption {{ row.caption }}</label>
+        <label>Alt text {{ row.alt }}</label>
+        <label class="dash-inline">{{ row.is_featured }} Featured</label>
+        <label class="dash-inline">{{ row.DELETE }} Remove</label>
+        <div class="dash-inline"><button type="button" class="dash-btn" data-move="-1" aria-label="Move earlier">←</button><button type="button" class="dash-btn" data-move="1" aria-label="Move later">→</button></div>
+        {{ row.errors }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% for field in add_form %}{% include "dashboard/field.html" %}{% endfor %}
+  </fieldset>
+  {% endif %}
+  <div class="dash-actions dash-sticky">
+    <button class="dash-btn is-primary" name="save">Save</button>
+    {% if not resource.singleton %}<button class="dash-btn" name="save_continue">Save and keep editing</button>
+    <a class="dash-link" href="{% url 'dashboard:list' resource.key %}">Cancel</a>
+    {% if not creating and resource.can_delete %}<span class="dash-spacer"></span><a class="dash-btn is-danger" href="{% url 'dashboard:delete' resource.key object.pk %}">Delete</a>{% endif %}{% endif %}
+  </div>
+</form>
+{% endblock %}

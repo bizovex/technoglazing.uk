@@ -1,0 +1,10 @@
+{% extends "site/base.html" %}
+{% block main %}
+<section class="cms-block cms-first"><div class="wrap">
+  <h1 class="display">{{ category.name }}</h1>
+  {% if category.description %}<p class="lede">{{ category.description }}</p>{% endif %}
+  {% if category.image %}<img class="cms-hero" src="{{ category.image.url }}" alt="{{ category.image.alt|default:category.name }}">{% endif %}
+  {% if projects %}{% include "site/parts/projects.html" %}{% else %}<p class="cms-text">There are no projects in this category yet.</p>{% endif %}
+</div></section>
+{% include "site/parts/contact_cta.html" %}
+{% endblock %}

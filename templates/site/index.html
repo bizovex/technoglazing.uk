@@ -1,0 +1,195 @@
+{% extends "site/base.html" %}
+{% load static %}
+{% block panes %}<div id="panes" aria-hidden="true"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i>{% if company.logo_mark %}<img src="{{ company.logo_mark.url }}" alt="">{% endif %}</div>{% endblock %}
+{% block barclass %}{% endblock %}
+{% block main %}
+    <div data-view="home"{% if page != "home" %} hidden{% endif %}>
+    <!-- Opening: the page pins, and scrolling builds the room stage by stage -->
+    <section class="build" id="top" aria-label="The room being built, week by week"{% if not hero.enabled %} hidden{% endif %}>
+      <div class="build-pin">
+        {% if not hero.animate and hero.video %}
+        <video class="build-film build-poster" id="poster" src="{{ hero.video.url }}" autoplay muted loop playsinline></video>
+        {% elif not hero.animate and hero.image %}
+        <img class="build-film build-poster" id="poster" src="{{ hero.image.url }}" alt="{{ hero.image.alt }}" fetchpriority="high">
+        {% else %}
+        <!-- The film's first frame. ?v= matches "version" in assets/film/manifest.json. -->
+        <picture>
+          <source media="(pointer: coarse), (max-width: 1024px)" srcset="{{ film_url }}1920/f-0001.webp?v=4k-1">
+          <img class="build-film build-poster" id="poster" src="{{ film_url }}f-0001.webp?v=4k-1" alt="" fetchpriority="high">
+        </picture>
+        {% endif %}
+        <canvas class="build-film" id="film" aria-hidden="true"></canvas>
+        <div class="build-shade" aria-hidden="true"></div>
+        <div class="captions" id="captions"{% if not hero.show_content %} hidden{% endif %}></div>
+        <ol class="rail" id="rail" aria-label="Jump to a week of the build"{% if not hero.show_content %} hidden{% endif %}></ol>
+        <div class="build-bar" aria-hidden="true"><span id="buildBar"></span></div>
+      </div>
+    </section>
+
+    {% for block in home_blocks %}{% include "site/parts/home_block.html" %}{% endfor %}
+    </div>
+
+    <div data-view="residential"{% if page != "residential" %} hidden{% endif %}>
+    <section class="svc">
+      <div class="wrap">
+        <h2 class="display">{{ residential.heading }}</h2>
+        {% if residential.subtitle %}<p class="lede">{{ residential.subtitle }}</p>{% endif %}
+        {% include "site/parts/page_intro.html" with content=residential %}
+        <div class="svc-grid">
+          <ul class="svc-list" id="residentialList"></ul>
+          <div class="svc-stage" id="residentialStage"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent work: hidden until a residential project is published -->
+    <section class="work" id="work" hidden>
+      <div class="wrap">
+        <h2 class="display" id="workTitle">{{ residential.projects_heading }}</h2>
+        {% if residential.projects_note %}<p class="note">{{ residential.projects_note }}</p>{% endif %}
+        <ul class="work-grid" id="workList"></ul>
+      </div>
+    </section>
+    {% include "site/parts/page_extras.html" with content=residential %}
+    </div>
+
+    <div data-view="commercial"{% if page != "commercial" %} hidden{% endif %}>
+    <section class="services">
+      <div class="wrap">
+        <h2 class="display">{{ commercial.heading }}</h2>
+        {% if commercial.subtitle %}<p class="lede">{{ commercial.subtitle }}</p>{% endif %}
+        {% include "site/parts/page_intro.html" with content=commercial %}
+        <ul class="services-grid" id="venueList"></ul>
+      </div>
+    </section>
+
+    <section class="svc">
+      <div class="wrap">
+        <h2 class="display">{{ commercial.services_heading }}</h2>
+        {% if commercial.services_intro %}<p class="lede">{{ commercial.services_intro }}</p>{% endif %}
+        <div class="svc-grid">
+          <ul class="svc-list" id="commercialList"></ul>
+          <div class="svc-stage" id="commercialStage"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="work" id="commercialWork" hidden>
+      <div class="wrap">
+        <h2 class="display">{{ commercial.projects_heading|default:"Recent projects." }}</h2>
+        {% if commercial.projects_note %}<p class="note">{{ commercial.projects_note }}</p>{% endif %}
+        <ul class="work-grid" id="commercialWorkList"></ul>
+      </div>
+    </section>
+
+    <section class="shut"{% if not commercial.shutter_enabled %} hidden{% endif %}>
+      <div class="wrap shut-grid">
+        <div>
+          <h2 class="display">{{ commercial.shutter_heading }}</h2>
+          <p class="lede">{{ commercial.shutter_text }}</p>
+          <button class="btn" id="shutterBtn" type="button">Open the shutter</button>
+        </div>
+        <div class="shutter" id="shutter" role="img" aria-label="Drawing of a slatted black shutter lifting"><div class="door"></div></div>
+      </div>
+    </section>
+    {% include "site/parts/page_extras.html" with content=commercial %}
+    </div>
+
+    <div data-view="about"{% if page != "about" %} hidden{% endif %}>
+    <!-- About, with the job sheet -->
+    <section class="about" id="aboutSection">
+      <div class="wrap about-grid">
+        <div>
+          <h2 class="display" id="aboutTitle"></h2>
+          {% if about.subtitle %}<p class="cms-subtitle">{{ about.subtitle }}</p>{% endif %}
+          <p class="lede" id="aboutText"></p>
+          <dl class="sheet" id="sheet"></dl>
+        </div>
+        <div id="aboutPic"></div>
+      </div>
+    </section>
+    {% include "site/parts/about_story.html" %}
+
+    <!-- How it goes -->
+    <section class="steps" id="steps">
+      <div class="wrap">
+        <h2 class="display" id="stepsTitle"></h2>
+        <ol class="steps-grid" id="stepsList"></ol>
+      </div>
+    </section>
+
+    <!-- Materials -->
+    <section class="materials" id="materialsSection">
+      <div class="wrap">
+        <h2 class="display" id="materialsTitle"></h2>
+        <ul class="materials-grid" id="materialsList"></ul>
+      </div>
+    </section>
+    {% include "site/parts/about_extras.html" %}
+    </div>
+
+    <div data-view="contact"{% if page != "contact" %} hidden{% endif %}>
+    <!-- Ask for a visit -->
+    <section class="visit" id="visit">
+      <div class="wrap visit-grid">
+        <div>
+          <h2 class="display" id="visitTitle"></h2>
+          <p class="lede" id="visitText"></p>
+          {% if contact.description %}<p class="cms-text">{{ contact.description|linebreaksbr }}</p>{% endif %}
+          <p class="visit-contact"><a id="visitPhone"></a><br><a id="visitEmail"></a></p>
+          {% if company.phone_secondary or company.whatsapp or contact.show_address or company.map_url or company.business_hours %}
+          <p class="cms-text">
+            {% if company.phone_secondary %}<a href="{{ phone2_href }}">{{ company.phone_secondary }}</a><br>{% endif %}
+            {% if company.whatsapp %}<a class="cms-link" href="{{ whatsapp_href }}" target="_blank" rel="noopener">WhatsApp {{ company.whatsapp }}</a><br>{% endif %}
+            {% if contact.show_address and company.location_line %}{{ company.location_line }}<br>{% endif %}
+            {% if company.map_url %}<a class="cms-link" href="{{ company.map_url }}" target="_blank" rel="noopener">View on Google Maps</a><br>{% endif %}
+            {{ company.business_hours|linebreaksbr }}
+          </p>
+          {% endif %}
+          {% if contact.image %}<img class="cms-image" src="{{ contact.image.url }}" alt="{{ contact.image.alt }}" loading="lazy">{% endif %}
+        </div>
+        <form class="form" id="visitForm" method="post" action="{% url 'enquiry' %}" novalidate>
+          {% csrf_token %}
+          <div class="cms-trap" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <div class="field">
+            <label for="fName">Your name</label>
+            <input id="fName" name="name" type="text" autocomplete="name" maxlength="120" required aria-describedby="fNameErr">
+            <p class="field-error" id="fNameErr"></p>
+          </div>
+          <div class="field">
+            <label for="fPhone">Phone number</label>
+            <input id="fPhone" name="phone" type="tel" autocomplete="tel" maxlength="40" required aria-describedby="fPhoneErr">
+            <p class="field-error" id="fPhoneErr"></p>
+          </div>
+          {% if contact.show_email %}<div class="field">
+            <label for="fEmail">Email address <span class="optional">(optional)</span></label>
+            <input id="fEmail" name="email" type="email" autocomplete="email" maxlength="254" aria-describedby="fEmailErr">
+            <p class="field-error" id="fEmailErr"></p>
+          </div>{% endif %}
+          {% if contact.show_subject %}<div class="field">
+            <label for="fSubject">Subject <span class="optional">(optional)</span></label>
+            <input id="fSubject" name="subject" type="text" maxlength="200">
+          </div>{% endif %}
+          <div class="field">
+            <label for="fSize" id="fSizeLabel">{{ contact.service_label }}</label>
+            <select id="fSize" name="size">
+              <option value="">Not sure</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fNote">Anything we should know? <span class="optional">(optional)</span></label>
+            <textarea id="fNote" name="note" rows="3" maxlength="4000"></textarea>
+          </div>
+          <button class="btn" type="submit">{{ contact.button_text }}</button>
+          <p class="form-status" id="formStatus" role="status"></p>
+        </form>
+      </div>
+      {% if contact.map_embed_url %}<div class="wrap"><iframe class="cms-map" src="{{ contact.map_embed_url }}" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>{% endif %}
+    </section>
+    </div>
+{% endblock %}
+{% block scripts %}
+  {{ site|json_script:"site-data" }}
+  <script src="{% static 'app.js' %}?v=4k-3"></script>
+  <script src="{% static 'site/pages.js' %}"></script>
+{% endblock %}

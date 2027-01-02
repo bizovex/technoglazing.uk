@@ -1,0 +1,15 @@
+[Unit]
+Description=Techno Glazing website (Gunicorn)
+After=network.target mysql.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/techno-glazing
+EnvironmentFile=/etc/techno-glazing.env
+RuntimeDirectory=techno-glazing
+ExecStart=/srv/techno-glazing/venv/bin/gunicorn config.wsgi:application --workers 3 --bind unix:/run/techno-glazing/gunicorn.sock
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,3 @@
+{% if content.introduction %}<p class="cms-text">{{ content.introduction|linebreaksbr }}</p>{% endif %}
+{% if content.banner %}<img class="cms-image" src="{{ content.banner.url }}" alt="{{ content.banner.alt }}" loading="lazy">{% endif %}
+{% if content.description %}<p class="cms-text">{{ content.description|linebreaksbr }}</p>{% endif %}

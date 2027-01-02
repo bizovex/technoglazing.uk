@@ -1,0 +1,19 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Dashboard{% endblock %} · {{ company_name|default:"Website" }} CMS</title>
+  {% load dash_ui %}{% dash_company as brand %}{% if brand.favicon %}<link rel="icon" href="{{ brand.favicon.url }}">{% endif %}
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'dashboard/dash.css' %}">
+</head>
+<body class="dash{% block bodyclass %}{% endblock %}">
+  {% block body %}{% endblock %}
+  <script src="{% static 'dashboard/dash.js' %}"></script>
+</body>
+</html>

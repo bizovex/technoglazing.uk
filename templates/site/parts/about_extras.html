@@ -1,0 +1,18 @@
+{% with images=about.gallery.all %}{% if about and images %}
+<section class="cms-block"><div class="wrap">{% include "site/parts/gallery.html" %}</div></section>
+{% endif %}{% endwith %}
+{% if why_items %}
+<section class="cms-block"><div class="wrap">
+  <h2 class="display">{{ about.why_heading }}</h2>
+  {% include "site/parts/why.html" with items=why_items %}
+</div></section>
+{% endif %}
+{% if team %}
+<section class="cms-block"><div class="wrap">
+  <h2 class="display">{{ about.team_heading }}</h2>
+  <ul class="materials-grid">{% for person in team %}<li>{% include "site/parts/picture.html" with asset=person.image %}<h3>{{ person.name }}</h3>{% if person.designation %}<p>{{ person.designation }}</p>{% endif %}<p>{{ person.description }}</p></li>{% endfor %}</ul>
+</div></section>
+{% endif %}
+{% if testimonials %}
+<section class="cms-block"><div class="wrap">{% include "site/parts/quotes.html" with quotes=testimonials %}</div></section>
+{% endif %}

@@ -1,9 +1,10 @@
 (() => {
   "use strict";
 
-  const data = window.SITE;
-  const DIR = "assets/room";
-  const IMAGE_TYPES = ["jpg", "png", "webp", "jpeg"];
+  // Only the five main pages carry the site data (written into the page by Django).
+  const source = document.getElementById("site-data");
+  if (!source) return;
+  const data = JSON.parse(source.textContent);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const $ = (id) => document.getElementById(id);
@@ -17,32 +18,29 @@
 
   /* ================= Pictures ================= */
 
-  // A picture may be saved as .jpg, .png or .webp: try each in turn.
-  function find(name) {
-    return new Promise((resolve) => {
-      const attempt = (n) => {
-        if (n >= IMAGE_TYPES.length) return resolve(null);
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => attempt(n + 1);
-        img.src = `${DIR}/${name}.${IMAGE_TYPES[n]}`;
-      };
-      attempt(0);
-    });
-  }
+  // Pictures come from the media library. Each is fetched when its frame is
+  // close to the screen, so pages that are not open cost nothing.
+  const near = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        near.unobserve(entry.target);
+        entry.target.fill();
+      });
+    }, { rootMargin: "600px" })
+    : null;
 
-  // Show a picture as an element's background. Until the file exists, the
-  // element says which file it is waiting for.
-  function picture(el, name) {
+  // Show a picture as an element's background. `watch` is what is observed.
+  function picture(el, url, watch = el) {
     el.classList.add("pic");
-    find(name).then((img) => {
-      if (img) {
-        el.style.backgroundImage = `url("${img.src}")`;
-      } else {
-        el.classList.add("is-empty");
-        el.dataset.file = `${name}.jpg`;
-      }
-    });
+    if (!url) return;
+    watch.fill = () => {
+      const img = new Image();
+      img.onload = () => { el.style.backgroundImage = `url("${img.src}")`; };
+      img.src = url;
+    };
+    if (near) near.observe(watch);
+    else watch.fill();
   }
 
   // Pictures further down the page rise into view once, when they are reached.
@@ -61,17 +59,18 @@
   function framed(name, className) {
     const frame = make("div", className ? `unveil ${className}` : "unveil");
     const pic = make("div");
-    picture(pic, name);
     frame.append(pic);
+    picture(pic, name, frame);
     if (seen) seen.observe(frame);
     else frame.classList.add("is-in");
     return frame;
   }
 
-  /* ================= Words from config.js ================= */
+  /* ================= Words from the dashboard ================= */
 
   document.title = data.title;
   $("fSizeLabel").textContent = data.visit.sizeLabel;
+  const text = (id, value) => { if ($(id)) $(id).textContent = value; };
 
   $("aboutTitle").textContent = data.about.title;
   $("aboutText").textContent = data.about.text;
@@ -82,13 +81,11 @@
     $("sheet").append(row);
   });
 
-  $("bandTitle").textContent = data.band.title;
-  $("bandText").textContent = data.band.text;
 
   $("materialsTitle").textContent = data.materialsTitle;
   data.materials.forEach((m) => {
     const li = make("li");
-    li.append(framed(m.file), make("h3", "", m.name), make("p", "", m.text));
+    li.append(framed(m.picture), make("h3", "", m.name), make("p", "", m.text));
     $("materialsList").append(li);
   });
 
@@ -99,19 +96,25 @@
     $("stepsList").append(li);
   });
 
-  $("workTitle").textContent = data.workTitle;
-  // Recent work is optional: the section (and its link in the header)
-  // only appears once at least one of its pictures is in the folder.
-  data.work.forEach((w, i) => {
-    find(w.file).then((img) => {
-      if (!img) return;
-      const li = make("li");
-      li.style.order = i;
-      li.append(framed(w.file), make("h3", "", w.name), make("p", "", w.text));
-      $("workList").append(li);
-      $("work").hidden = false;
+  // A card that leads somewhere is wrapped in a link; one that does not is left plain.
+  function card(item) {
+    const li = make("li");
+    const parts = [framed(item.picture), make("h3", "", item.name), make("p", "", item.text)];
+    if (item.url) {
+      const link = make("a", "cms-card");
+      link.href = item.url;
+      link.append(...parts);
+      li.append(link);
+    } else li.append(...parts);
+    return li;
+  }
+
+  // Projects: each section only appears once a project is published for it.
+  [["work", "workList", data.work], ["commercialWork", "commercialWorkList", data.commercialWork]]
+    .forEach(([section, list, items]) => {
+      items.forEach((item) => $(list).append(card(item)));
+      $(section).hidden = !items.length;
     });
-  });
 
   /* ----- Service lists: hover, focus or click a name and its picture slides in ----- */
   const hovers = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -124,18 +127,28 @@
       button.type = "button";
       const body = make("div", "svc-body");
       const inner = make("div");
-      const small = make("img");
-      small.loading = "lazy"; // set before src, or the picture is fetched at once
-      small.src = `${DIR}/${s.picture}.jpg`;
-      small.alt = "";
-      inner.append(small, make("p", "", s.text));
+      if (s.picture) {
+        const small = make("img");
+        small.loading = "lazy"; // set before src, or the picture is fetched at once
+        small.src = s.picture;
+        small.alt = "";
+        inner.append(small);
+      }
+      inner.append(make("p", "", s.text));
+      if (s.url) {
+        const more = make("a", "cms-link cms-more", "Read more");
+        more.href = s.url;
+        inner.append(more);
+      }
       body.append(inner);
       li.append(button, body);
       list.append(li);
-      const big = make("img");
-      big.loading = "lazy"; // not fetched until this page is opened
-      big.src = `${DIR}/${s.picture}.jpg`;
-      big.alt = s.name;
+      const big = make(s.picture ? "img" : "div");
+      if (s.picture) {
+        big.loading = "lazy"; // not fetched until this page is opened
+        big.src = s.picture;
+        big.alt = s.name;
+      }
       stage.append(big);
       return { li, button, big };
     });
@@ -160,19 +173,15 @@
       r.button.addEventListener("focus", () => pick(i));
       if (hovers) r.button.addEventListener("pointerenter", () => pick(i));
     });
-    pick(0);
+    if (rows.length) pick(0);
   });
 
-  data.venues.forEach((v) => {
-    const li = make("li");
-    li.append(framed(v.picture), make("h3", "", v.name), make("p", "", v.text));
-    $("venueList").append(li);
-  });
+  data.venues.forEach((v) => $("venueList").append(card(v)));
 
-  [["Residential", data.residential], ["Commercial", data.commercial], ["Also", [{ name: "Modern shutters" }]]].forEach(([label, items]) => {
+  data.visit.groups.forEach(([label, names]) => {
     const group = make("optgroup");
     group.label = label;
-    items.forEach((s) => group.append(make("option", "", s.name)));
+    names.forEach((name) => group.append(make("option", "", name)));
     $("fSize").append(group);
   });
 
@@ -213,7 +222,7 @@
   // main thread, cropped and sized to the canvas. Phones and tablets get a
   // 1920 x 1080 copy of the film ("small" in the manifest), which downloads
   // and decodes about four times faster.
-  const FILM = "assets/film/";
+  const FILM = `${data.assets}film/`;
   const FETCHES = 4;    // files downloading at once
   const DECODES = 1;    // more at once makes scrolling stutter
   const KEEP_EVERY = 15; // these stay decoded, so a jump always has something near
@@ -430,7 +439,8 @@
     for (let i = 0; i < film.length; i++) if (i % KEEP_EVERY) release(i);
   }
 
-  fetch(`${FILM}manifest.json`, { cache: "no-cache" })
+  // The dashboard can swap the film for a still picture or a video.
+  if (data.hero.animate) fetch(`${FILM}manifest.json`, { cache: "no-cache" })
     .then((res) => (res.ok ? res.json() : null))
     .then((manifest) => {
       if (manifest && manifest.count > 1 && window.createImageBitmap) startFilm(manifest);
@@ -438,7 +448,7 @@
     .catch((error) => console.warn("Film not loaded:", error.message));
 
   // How far through the film a scroll position is. Each stage says which frame
-  // it rests on ("rest" in config.js). The film rests briefly on each stage,
+  // it rests on (set in the dashboard). The film rests briefly on each stage,
   // then runs evenly to the next.
   function filmFraction(position) {
     const from = Math.min(Math.floor(position), LAST - 1);
@@ -508,13 +518,14 @@
       make("p", "caption-text", stage.text),
     );
     if (stage.note) box.append(make("p", "caption-text caption-note", stage.note));
-    if (stage.button) {
-      const link = make("a", "btn btn-film", stage.button);
-      link.href = "#contact";
+    [[stage.button, stage.buttonUrl], [stage.button2, stage.button2Url]].forEach(([label, url]) => {
+      if (!label) return;
+      const link = make("a", "btn btn-film", label);
+      link.href = url || "#contact";
       // Reached by keyboard while another stage is showing: bring its stage up.
       link.addEventListener("focus", () => { if (current !== i) goTo(i); });
-      box.append(link);
-    }
+      box.append(link, " ");
+    });
     $("captions").append(box);
     return box;
   });
@@ -661,6 +672,7 @@
     { input: $("fName"), error: $("fNameErr"), check: (v) => (v ? "" : "Enter your name.") },
     { input: $("fPhone"), error: $("fPhoneErr"), check: (v) => (!v ? "Enter your phone number." : v.replace(/\D/g, "").length >= 8 ? "" : "Enter a phone number with at least 8 digits.") },
   ];
+  if ($("fEmail")) required.push({ input: $("fEmail"), error: $("fEmailErr"), check: (v) => (!v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "" : "Enter a valid email address.") });
 
   required.forEach(({ input, error, check }) => {
     input.addEventListener("input", () => {
@@ -670,9 +682,9 @@
     });
   });
 
-  // There is no server behind this page: the request opens the visitor's own
-  // email app with the message written out.
-  form.addEventListener("submit", (event) => {
+  // The request is saved on the server, which checks it again.
+  const submit = form.querySelector('[type="submit"]');
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     status.textContent = "";
     let firstInvalid = null;
@@ -686,19 +698,26 @@
       firstInvalid.focus();
       return;
     }
-    const fields = new FormData(form);
-    const lines = [
-      `Name: ${fields.get("name").trim()}`,
-      `Phone: ${fields.get("phone").trim()}`,
-      `Service: ${fields.get("size") || "Not sure"}`,
-    ];
-    if (fields.get("note").trim()) lines.push("", fields.get("note").trim());
-    if (!data.email) {
-      status.textContent = `This form is not connected yet, so nothing was sent. Please call ${data.phone}.`;
-      return;
+    submit.disabled = true;
+    const call = data.phone ? ` Please call ${data.phone}.` : "";
+    try {
+      const response = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" });
+      const result = await response.json();
+      if (result.ok) {
+        form.reset();
+        status.textContent = result.message;
+      } else if (result.errors) {
+        required.forEach(({ input, error }) => {
+          const problem = result.errors[input.name] || "";
+          input.setAttribute("aria-invalid", String(Boolean(problem)));
+          error.textContent = problem;
+        });
+        status.textContent = Object.values(result.errors)[0];
+      } else status.textContent = result.message;
+    } catch (error) {
+      status.textContent = `Your request could not be sent.${call}`;
     }
-    status.textContent = "Your email app should now open with the request written out. Press send there to finish.";
-    window.location.href = `mailto:${data.email}?subject=${encodeURIComponent("Free visit request")}&body=${encodeURIComponent(lines.join("\n"))}`;
+    submit.disabled = false;
   });
   /* ================= Five pages, joined by sliding glass panes ================= */
 
@@ -707,7 +726,8 @@
   const menuButton = $("menu");
   const nav = $("nav");
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const wanted = () => (PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home");
+  // With no #section in the address, the address itself (/about/) says which page.
+  const wanted = () => (PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : location.hash ? "home" : data.start);
   let page = "";
   let moving = false;
 
